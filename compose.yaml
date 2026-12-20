@@ -1,0 +1,32 @@
+name: jarvis-voice
+services:
+  homeassistant:
+    image: ghcr.io/home-assistant/home-assistant:stable
+    container_name: jarvis-voice-ha
+    restart: unless-stopped
+    ports:
+      - "${HA_BIND:-127.0.0.1}:8123:8123"
+    volumes:
+      - config:/config
+    environment:
+      TZ: Asia/Yekaterinburg
+  whisper:
+    image: rhasspy/wyoming-whisper:latest
+    container_name: jarvis-voice-whisper
+    restart: unless-stopped
+    command: ["--model","small","--compute-type","int8","--language","ru","--beam-size","3"]
+    volumes:
+      - speech:/data
+  jarvis-catalog:
+    build: ./catalog
+    restart: unless-stopped
+    shm_size: 256mb
+    mem_limit: 1100m
+volumes:
+  speech:
+  config:
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: 10.213.47.0/28

@@ -1,0 +1,247 @@
+intents:
+  Проверь телевизор:
+    extra_phrases:
+      - Проверь телек
+      - Проверь ТВ
+    say_phrase: "{{ 'Телевизор в сети' if is_state('media_player.mitv_mssp1','on') else 'Телевизор выключен или недоступен' }}"
+  Сделай телевизор потише:
+    extra_phrases:
+      - Сделай телек потише
+      - Сделай ТВ потише
+    action:
+      action: remote.send_command
+      target:
+        entity_id: remote.mitv_mssp1
+      data:
+        command: VOLUME_DOWN
+  Сделай телевизор погромче:
+    extra_phrases:
+      - Сделай телек погромче
+      - Сделай ТВ погромче
+    action:
+      action: remote.send_command
+      target:
+        entity_id: remote.mitv_mssp1
+      data:
+        command: VOLUME_UP
+  Поставь телевизор на паузу:
+    extra_phrases:
+      - Поставь телек на паузу
+      - Поставь ТВ на паузу
+    action:
+      action: remote.send_command
+      target:
+        entity_id: remote.mitv_mssp1
+      data:
+        command: MEDIA_PAUSE
+  Продолжи просмотр телевизора:
+    extra_phrases:
+      - Продолжи просмотр телека
+      - Продолжи просмотр ТВ
+    action:
+      action: remote.send_command
+      target:
+        entity_id: remote.mitv_mssp1
+      data:
+        command: MEDIA_PLAY
+  Выключи телевизор:
+    extra_phrases:
+      - Выключи телек
+      - Выключи ТВ
+    action:
+      action: androidtv.adb_command
+      target:
+        entity_id: media_player.android_tv
+      data:
+        command: |
+          [ "$(getprop ro.product.model)" = MiTV-MSSP1 ] || exit 1
+          dir=/data/local/tmp/ha_mitv_panel
+          mkdir -p "$dir" || exit 1
+          if [ "$(settings get global power_picture_off)" = 1 ]; then
+            if dumpsys media_session | grep -q 'PlaybackState {state=3,'; then
+              media dispatch pause
+              touch "$dir/resume"
+            fi
+            if dumpsys audio | grep -A1 '^- STREAM_MUSIC:' | grep -q 'Muted: false'; then
+              input keyevent KEYCODE_VOLUME_MUTE
+              touch "$dir/unmute"
+            fi
+            sleep 0.4
+            settings put global power_picture_off 0
+          fi
+  Включи телевизор:
+    extra_phrases:
+      - Включи телек
+      - Включи ТВ
+    action:
+      action: androidtv.adb_command
+      target:
+        entity_id: media_player.android_tv
+      data:
+        command: |
+          [ "$(getprop ro.product.model)" = MiTV-MSSP1 ] || exit 1
+          dir=/data/local/tmp/ha_mitv_panel
+          settings put global power_picture_off 1
+          if [ -f "$dir/unmute" ]; then
+            if dumpsys audio | grep -A1 '^- STREAM_MUSIC:' | grep -q 'Muted: true'; then
+              input keyevent KEYCODE_VOLUME_MUTE
+            fi
+            rm -f "$dir/unmute"
+          fi
+          if [ -f "$dir/resume" ]; then
+            media dispatch play
+            rm -f "$dir/resume"
+          fi
+  Найди Интерстеллар на Кинопоиске:
+    extra_phrases:
+      - Найди Интерстеллар в Кинопоиске
+      - Поищи Интерстеллар на Кинопоиске
+    action:
+      action: androidtv.adb_command
+      target:
+        entity_id: media_player.android_tv
+      data:
+        command: "nohup sh /data/local/tmp/ha-kp.sh </dev/null >/dev/null 2>&1 & sleep 1"
+  Джарвис какого цвета зебра:
+    action:
+      action: jarvis_code.ask
+      data:
+        text: "Джарвис, какого цвета зебра?"
+  Джарвис расскажи интересный факт:
+    action:
+      action: jarvis_code.ask
+      data:
+        text: "Джарвис, расскажи один интересный и достоверный факт о космосе."
+  Джарвис:
+    say_phrase: "Я здесь. Скажи: Джарвис, расскажи интересный факт. Или: Джарвис, какого цвета зебра."
+  # TV apps
+  Открой Кинопоиск:
+    extra_phrases:
+      - Включи Кинопоиск
+      - Запусти Кинопоиск
+    action:
+      action: androidtv.adb_command
+      target:
+        entity_id: media_player.android_tv
+      data:
+        command: |
+          [ "$(getprop ro.product.model)" = MiTV-MSSP1 ] || exit 1
+          pkg=ru.kinopoisk.tv
+          activity=$(cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.LEANBACK_LAUNCHER -p "$pkg" | tail -1)
+          case "$activity" in "$pkg"/*) ;; *) exit 1 ;; esac
+          dir=/data/local/tmp/ha_mitv_panel
+          if [ "$(settings get global power_picture_off)" = 0 ]; then
+            settings put global power_picture_off 1
+          fi
+          if [ -f "$dir/unmute" ]; then
+            if dumpsys audio | grep -A1 '^- STREAM_MUSIC:' | grep -q 'Muted: true'; then
+              input keyevent KEYCODE_VOLUME_MUTE
+            fi
+            rm -f "$dir/unmute"
+          fi
+          rm -f "$dir/resume"
+          am start -a android.intent.action.MAIN -c android.intent.category.LEANBACK_LAUNCHER -f 0x10200000 -n "$activity"
+  Открой Рутуб:
+    extra_phrases:
+      - Включи Рутуб
+      - Запусти Рутуб
+    action:
+      action: androidtv.adb_command
+      target:
+        entity_id: media_player.android_tv
+      data:
+        command: |
+          [ "$(getprop ro.product.model)" = MiTV-MSSP1 ] || exit 1
+          pkg=ru.rutube.app
+          activity=$(cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.LEANBACK_LAUNCHER -p "$pkg" | tail -1)
+          case "$activity" in "$pkg"/*) ;; *) exit 1 ;; esac
+          dir=/data/local/tmp/ha_mitv_panel
+          if [ "$(settings get global power_picture_off)" = 0 ]; then
+            settings put global power_picture_off 1
+          fi
+          if [ -f "$dir/unmute" ]; then
+            if dumpsys audio | grep -A1 '^- STREAM_MUSIC:' | grep -q 'Muted: true'; then
+              input keyevent KEYCODE_VOLUME_MUTE
+            fi
+            rm -f "$dir/unmute"
+          fi
+          rm -f "$dir/resume"
+          am start -a android.intent.action.MAIN -c android.intent.category.LEANBACK_LAUNCHER -f 0x10200000 -n "$activity"
+  Открой Окко:
+    extra_phrases:
+      - Включи Окко
+      - Запусти Окко
+    action:
+      action: androidtv.adb_command
+      target:
+        entity_id: media_player.android_tv
+      data:
+        command: |
+          [ "$(getprop ro.product.model)" = MiTV-MSSP1 ] || exit 1
+          pkg=ru.more.play
+          activity=$(cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.LEANBACK_LAUNCHER -p "$pkg" | tail -1)
+          case "$activity" in "$pkg"/*) ;; *) exit 1 ;; esac
+          dir=/data/local/tmp/ha_mitv_panel
+          if [ "$(settings get global power_picture_off)" = 0 ]; then
+            settings put global power_picture_off 1
+          fi
+          if [ -f "$dir/unmute" ]; then
+            if dumpsys audio | grep -A1 '^- STREAM_MUSIC:' | grep -q 'Muted: true'; then
+              input keyevent KEYCODE_VOLUME_MUTE
+            fi
+            rm -f "$dir/unmute"
+          fi
+          rm -f "$dir/resume"
+          am start -a android.intent.action.MAIN -c android.intent.category.LEANBACK_LAUNCHER -f 0x10200000 -n "$activity"
+  Открой Иви:
+    extra_phrases:
+      - Включи Иви
+      - Запусти Иви
+    action:
+      action: androidtv.adb_command
+      target:
+        entity_id: media_player.android_tv
+      data:
+        command: |
+          [ "$(getprop ro.product.model)" = MiTV-MSSP1 ] || exit 1
+          pkg=ru.ivi.client
+          activity=$(cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.LEANBACK_LAUNCHER -p "$pkg" | tail -1)
+          case "$activity" in "$pkg"/*) ;; *) exit 1 ;; esac
+          dir=/data/local/tmp/ha_mitv_panel
+          if [ "$(settings get global power_picture_off)" = 0 ]; then
+            settings put global power_picture_off 1
+          fi
+          if [ -f "$dir/unmute" ]; then
+            if dumpsys audio | grep -A1 '^- STREAM_MUSIC:' | grep -q 'Muted: true'; then
+              input keyevent KEYCODE_VOLUME_MUTE
+            fi
+            rm -f "$dir/unmute"
+          fi
+          rm -f "$dir/resume"
+          am start -a android.intent.action.MAIN -c android.intent.category.LEANBACK_LAUNCHER -f 0x10200000 -n "$activity"
+  Открой ВК Видео:
+    extra_phrases:
+      - Включи ВК Видео
+      - Запусти ВК Видео
+    action:
+      action: androidtv.adb_command
+      target:
+        entity_id: media_player.android_tv
+      data:
+        command: |
+          [ "$(getprop ro.product.model)" = MiTV-MSSP1 ] || exit 1
+          pkg=com.vk.tv
+          activity=$(cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.LEANBACK_LAUNCHER -p "$pkg" | tail -1)
+          case "$activity" in "$pkg"/*) ;; *) exit 1 ;; esac
+          dir=/data/local/tmp/ha_mitv_panel
+          if [ "$(settings get global power_picture_off)" = 0 ]; then
+            settings put global power_picture_off 1
+          fi
+          if [ -f "$dir/unmute" ]; then
+            if dumpsys audio | grep -A1 '^- STREAM_MUSIC:' | grep -q 'Muted: true'; then
+              input keyevent KEYCODE_VOLUME_MUTE
+            fi
+            rm -f "$dir/unmute"
+          fi
+          rm -f "$dir/resume"
+          am start -a android.intent.action.MAIN -c android.intent.category.LEANBACK_LAUNCHER -f 0x10200000 -n "$activity"

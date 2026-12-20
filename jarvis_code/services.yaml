@@ -1,0 +1,10 @@
+ask:
+  name: Спросить Z.AI
+  description: Произнести ответ на телевизоре Mi TV.
+  fields:
+    text:
+      name: Вопрос
+      example: Джарвис сколько минут в сутках
+      required: true
+      selector:
+        text:
