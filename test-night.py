@@ -43,3 +43,7 @@ am() {{ echo 'Status: ok'; }}
             out = run("Включи телевизор", 40, 0, "true", 0)
         assert "--set 10" in out
         assert not Path(root, "night").exists()
+
+# Actual Whisper transcripts, including punctuation and infinitive.
+for transcript in ("Убери часы.", "выключить часы", "Джарвис, убери часы"):
+    assert commands[normalize(transcript)][1]["data"]["command"].startswith("mode=stop\n")
