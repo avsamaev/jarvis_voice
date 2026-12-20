@@ -1,0 +1,26 @@
+name: Предложить функцию
+description: Расскажите, чему хотите научить Джарвиса
+title: "[Идея] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Предложения видны всем. Не публикуйте пароли, токены, адреса и другие личные данные.
+  - type: textarea
+    id: idea
+    attributes:
+      label: Что должен уметь Джарвис?
+      description: Опишите ситуацию и какой результат вы хотите получить.
+      placeholder: Хочу засыпать под фильм. Пусть Джарвис постепенно уменьшает громкость перед выключением ТВ.
+    validations:
+      required: true
+  - type: input
+    id: phrase
+    attributes:
+      label: Как бы вы это попросили?
+      placeholder: Джарвис, сделай потише и выключи телевизор через полчаса
+  - type: input
+    id: device
+    attributes:
+      label: С каким устройством или приложением это должно работать?
+      placeholder: Например, Android TV и Кинопоиск
