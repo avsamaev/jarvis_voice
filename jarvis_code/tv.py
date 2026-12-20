@@ -67,6 +67,15 @@ def routes(path=Path("/config/station-intents.yaml")):
     assert "pkg=com.google.android.youtube.tv" in data["command"]
     for verb in ("открой","запусти","включи"):
         table[verb+" ютуб"] = ("Открой YouTube",youtube)
+    night = Path(__file__).with_name("night.sh").read_text()
+    for mode, phrases in (
+        ("start", ("Включи ночные часы", "Покажи ночные часы", "Ночные часы", "Покажи часы")),
+        ("stop", ("Выключи ночные часы", "Убери часы", "Выключи часы")),
+    ):
+        action = {"action": "androidtv.adb_command", "target": {"entity_id": ENTITY},
+                  "data": {"command": "mode=" + mode + "\n" + night}}
+        for phrase in phrases:
+            table[normalize(phrase)] = (phrases[0], action)
     news_routes(table)
     return table
 

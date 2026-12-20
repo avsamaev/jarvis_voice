@@ -1,0 +1,6 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="local.jarvis.nightclock" android:versionCode="1" android:versionName="1">
+ <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="28"/>
+ <application android:label="Ночные часы" android:theme="@android:style/Theme.Material.NoActionBar.Fullscreen" android:allowBackup="false">
+  <activity android:name=".Clock" android:exported="true" android:excludeFromRecents="true" android:screenOrientation="landscape"/>
+ </application>
+</manifest>
