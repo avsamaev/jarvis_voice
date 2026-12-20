@@ -10,6 +10,8 @@ from homeassistant.helpers.event import async_track_time_interval
 from .clockwork import schedule,tick,LABEL,numbers,duration
 from .tv import ENTITY
 from .extras import tools
+from .everyday import everyday
+from .shopping import shopping
 from .weather import Location
 
 KEYS={"домой":"HOME","на главный экран":"HOME","главный экран":"HOME","назад":"BACK","вернись назад":"BACK",
@@ -92,7 +94,7 @@ class Home:
                 logging.getLogger(__name__).warning("TV unavailable for %s",x["kind"])
 
     async def control(self,s,phrase=""):
-        extra=tools(s,self.stopwatch)
+        extra=everyday(s) or tools(s,self.stopwatch)
         if extra is not None:return extra
         async with self.lock:
             old=repr(self.items)
@@ -120,11 +122,4 @@ class Home:
             out=await adb(self.hass,"dumpsys media_session | grep -A3 'PlaybackState {state=3,' | grep 'description=' | head -1")
             name=out.partition("description=")[2].split(",")[0].strip()
             return name if name and name!="null" else "Плеер не передал название."
-        m=re.fullmatch(r"(?:добавь|запиши) (?:в список покупок (.+)|(.+) в список покупок)",s)
-        if m:
-            await self.hass.services.async_call("todo","add_item",{"entity_id":"todo.shopping_list","item":m[1] or m[2]},blocking=True)
-            return "Добавлено в список покупок."
-        if s in ("что купить","список покупок","что в списке покупок","прочитай список покупок"):
-            result=await self.hass.services.async_call("todo","get_items",{"entity_id":"todo.shopping_list","status":["needs_action"]},blocking=True,return_response=True)
-            return ", ".join(x["summary"] for x in result["todo.shopping_list"]["items"][:20]) or "Список покупок пуст."
-        return None
+        return await shopping(s,self.hass.services)

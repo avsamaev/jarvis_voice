@@ -10,8 +10,16 @@ def tools(s,stopwatch):
     if s in ("кинь кубик","брось кубик","подбрось кубик"):
         return "Выпало "+str(random.randint(1,6))
     if s in ("запусти секундомер","включи секундомер","засеки время"):
+        stopwatch.clear()
         stopwatch["start"]=time.monotonic()
         return "Секундомер запущен."
+    if s in ("отметь круг","засеки круг","новый круг","круг секундомера"):
+        if "start" not in stopwatch:return "Секундомер не запущен."
+        now=time.monotonic()
+        elapsed=now-stopwatch.get("last",stopwatch["start"])
+        stopwatch["last"]=now
+        stopwatch["laps"]=stopwatch.get("laps",0)+1
+        return f'Круг {stopwatch["laps"]}. '+fmt(elapsed)
     if s in ("останови секундомер","выключи секундомер","сколько прошло времени","сколько на секундомере","секундомер"):
         if "start" not in stopwatch:return "Секундомер не запущен."
         elapsed=time.monotonic()-stopwatch["start"]

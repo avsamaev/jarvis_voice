@@ -63,6 +63,35 @@ def format_forecast(s,data,now,city):
     current=data["current"]
     daily=data["daily"]
     day=daily["time"].index(now.date().isoformat())
+    offset=2 if "послезавтра" in s else int("завтра" in s)
+    target=day+offset
+    prefix=city+". "+("Сегодня","Завтра","Послезавтра")[offset]
+    if "закат" in s or "восход" in s or "рассвет" in s:
+        values=[]
+        for key,label in (("sunrise","восход"),("sunset","закат")):
+            if key=="sunrise" and "закат" in s and not ("восход" in s or "рассвет" in s):continue
+            if key=="sunset" and "закат" not in s:continue
+            instant=daily[key][target]
+            if instant:values.append(label+" в "+datetime.fromisoformat(instant).strftime("%H:%M"))
+        return prefix+" "+", ".join(values)+"." if values else "Для этой даты нет времени восхода или заката."
+    if "световой день" in s or "светового дня" in s:
+        hours,minutes=divmod(round(daily["daylight_duration"][target]/60),60)
+        return prefix+f" световой день длится {hours} ч. {minutes} мин."
+    if "зонт" in s:
+        prob=daily["precipitation_probability_max"][target]
+        if prob is None:return "Нет данных о вероятности осадков."
+        advice="Лучше взять зонт." if prob>=40 else "Зонт вряд ли понадобится."
+        return prefix+f" вероятность осадков {prob} процентов. "+advice
+    if offset and ("теплее" in s or "холоднее" in s):
+        highs=daily["temperature_2m_max"]
+        delta=round(highs[target])-round(highs[day])
+        if delta==0:return prefix+" дневной максимум такой же, как сегодня."
+        direction="теплее" if delta>0 else "холоднее"
+        return prefix+f" днём {direction}. Разница в градусах — {abs(delta)}."
+    if "уф" in s or "ультрафиолет" in s:
+        value=daily["uv_index_max"][target]
+        if value is None:return "Нет данных об ультрафиолете."
+        return prefix+" максимальный УФ-индекс "+str(value).replace(".",",")+"."
     def summary(i):
         lo=temp(daily["temperature_2m_min"][i])
         hi=temp(daily["temperature_2m_max"][i])
@@ -90,7 +119,12 @@ async def weather(s,session,location):
     prompt="Для какого города нужен прогноз? В приложении Джарвис дома нажми Город для погоды и выбери населённый пункт."
     if s in ("какой у меня город","какой город выбран","город для погоды","смени город","измени город"):
         return (city["label"]+". " if city else "")+prompt
-    if not re.search(r"\b(?:погод\w*|прогноз погоды|сколько градусов|какая температура|какой ветер|какая влажность|будет ли дождь|будет ли снег|будут ли осадки)\b",s):return None
+    local_question = re.fullmatch(
+        r"(?:(?:во сколько|когда|какой|какая|сколько длится|нужен ли|нужен|брать ли|брать|будет ли|будет|сегодня|завтра|послезавтра) )*"
+        r"(?:восход(?: солнца)?(?: и закат)?|закат(?: солнца)?|рассвет|световой день|длина светового дня|продолжительность светового дня|зонт(?:ик)?|уф индекс|индекс ультрафиолета)"
+        r"(?: сегодня| завтра| послезавтра)?",s)
+    compare = re.fullmatch(r"(?:после)?завтра (?:будет )?(?:теплее|холоднее)(?: чем сегодня)?",s)
+    if not local_question and not compare and not re.search(r"\b(?:погод\w*|прогноз погоды|сколько градусов|какая температура|какой ветер|какая влажность|будет ли дождь|будет ли снег|будут ли осадки)\b",s):return None
     if s.startswith(("включи ","поставь ","напомни ","таймер ","разбуди ","открой ","что такое ","почему ")):return None
     if not city:return prompt
     name=city["name"]
@@ -103,7 +137,7 @@ async def weather(s,session,location):
             params={k:city[k] for k in ("latitude","longitude","timezone")}
             params.update(wind_speed_unit="ms",forecast_days=7,
                 current="temperature_2m,apparent_temperature,weather_code,wind_speed_10m,relative_humidity_2m",
-                daily="weather_code,temperature_2m_min,temperature_2m_max,precipitation_probability_max")
+                daily="weather_code,temperature_2m_min,temperature_2m_max,precipitation_probability_max,sunrise,sunset,daylight_duration,uv_index_max")
             async with asyncio.timeout(7):
                 async with session.get(URL,params=params,allow_redirects=False) as response:
                     response.raise_for_status()

@@ -66,6 +66,57 @@ def split_phrase(raw):
     if len(parts)==1:return raw,""
     return parts[0],parts[1].strip(' «»".,').strip()
 
+def timer_command(s, items, now, phrase):
+    if s in ("сколько осталось до будильника", "через сколько будильник",
+             "сколько до подъема", "сколько осталось спать"):
+        alarms = [x["at"] for x in items if x["kind"] == "alarm" and x["at"] > now]
+        return "До подъёма "+fmt(min(alarms)-now) if alarms else "Нет предстоящих будильников."
+
+    timers = [x for x in items if x["kind"] == "timer"]
+    def named(name):
+        return [x for x in timers if x.get("name") == name] if name else timers
+
+    create = re.fullmatch(r"(?:(?:поставь|заведи|запусти|установи) )?таймер (.{1,40}?) на (.+)", s)
+    if create and create[1] != "сна":
+        name, span = create.groups()
+        if named(name):
+            return "Такой таймер уже есть. Выбери другое имя."
+        if name in ("все", "последний", "сна", "последние") or name.startswith("на "):
+            return "Выбери другое имя таймера."
+        seconds = duration(span)
+        if not seconds or len(items)>=32 or len(phrase)>200:
+            return "Не удалось создать таймер. Проверь длительность, число сигналов и длину фразы."
+        items.append(dict(kind="timer", name=name, at=now+seconds, days=[],
+                          text=phrase or "Таймер "+name+". Время вышло.", id=secrets.token_hex(8)))
+        return "Таймер "+name+" на "+fmt(seconds)
+
+    query = re.fullmatch(r"(сколько осталось на таймере|проверь таймер|отмени таймер|отключи таймер) (.+)", s)
+    if query and query[2]!="сна":
+        matches=named(query[2])
+        if len(matches)!=1:
+            return "Такой таймер не найден."
+        if query[1].startswith("от"):
+            items.remove(matches[0])
+            return "Таймер "+query[2]+" отменён."
+        return "Таймер "+query[2]+". Осталось "+fmt(matches[0]["at"]-now)
+
+    edit = re.fullmatch(r"(продли|сократи|увеличь|уменьши) таймер(?: (.+?))? на (.+)",s)
+    add = re.fullmatch(r"(добавь к таймеру|убери с таймера) (.+)",s)
+    if edit or add:
+        action,name,span=edit.groups() if edit else (add[1],None,add[2])
+        matches=[x for x in named(name) if x["at"]>now and not x.get("ring")]
+        if not matches:return "Нет подходящего таймера."
+        if len(matches)>1:return "Уточни имя таймера."
+        seconds=duration(span)
+        if action in ("сократи","уменьши","убери с таймера"):seconds=-seconds
+        remaining=matches[0]["at"]-now+seconds
+        if not seconds or not 0<remaining<=604800:
+            return "Время не изменено. Остаток должен быть больше нуля и не больше семи дней."
+        matches[0]["at"]=now+remaining
+        return "Осталось "+fmt(remaining)
+    return None
+
+
 def schedule(s,items,now,phrase=""):
     if s in ("который час","сколько времени","время","какое сейчас время","какой сегодня день","какое сегодня число","сегодняшняя дата","какая сегодня дата"):
         dt=datetime.fromtimestamp(now,ZONE)
@@ -81,6 +132,8 @@ def schedule(s,items,now,phrase=""):
         for x in active:items.remove(x)
         return "Сигнал выключен."
     if re.match(r"^(не |зачем |как |почему |что такое |расскажи )",s):return None
+    response=timer_command(s,items,now,phrase)
+    if response is not None:return response
     sleep=bool(re.match(r"^(?:выключи|отключи|погаси) (?:телевизор|тв|экран) (?:через|в) ",s) or "таймер сна" in s)
     kind=("sleep" if sleep else "remind" if re.search(r"\bнапом(?:ни|инан)",s) else "alarm" if re.search(r"\b(?:будильник|разбуди|будить|буди)",s) else "timer" if "таймер" in s or s.startswith("засеки ") else None)
     if not kind:return None
