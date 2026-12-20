@@ -6,6 +6,7 @@ import hashlib
 from .tv import ENTITY, normalize
 from aiohttp import web
 from homeassistant.components.http import HomeAssistantView
+from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from cryptography.exceptions import InvalidTag
 from wyoming.client import AsyncTcpClient
@@ -67,6 +68,16 @@ class Voice(HomeAssistantView):
         if abs(now-int.from_bytes(data[:8],"big"))>60 or nonce in self.seen:
             return web.Response(status=409)
         self.seen[nonce] = now
+        if data[8:9]==b"G" and len(data)<512:
+            try:
+                result=await self.home.location.configure(async_get_clientsession(self.hass),data[9:].decode())
+            except ValueError:
+                return web.Response(status=400)
+            except Exception:
+                return web.Response(status=503)
+            iv=os.urandom(12)
+            body=json.dumps(result,ensure_ascii=False).encode()
+            return web.Response(body=iv+self.cipher.encrypt(iv,body,b"geo"+nonce))
         if data[8:9]==b"S" and len(data)==25:
             def snapshot():
                 msg=self.home.reply

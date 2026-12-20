@@ -33,7 +33,7 @@ async def async_setup(hass, config):
             if phrase not in commands or phrase in ("стоп","хватит"):
                 local=await home.control(phrase,custom)
                 if local is None:
-                    local=await weather(phrase,async_get_clientsession(hass))
+                    local=await weather(phrase,async_get_clientsession(hass),home.location)
             if local is not None:
                 if local:
                     try:

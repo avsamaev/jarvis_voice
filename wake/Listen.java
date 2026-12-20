@@ -37,27 +37,37 @@ public class Listen extends Service {
  public void onDestroy(){running=false;if(bells!=null)bells.close();status="Микрофон выключен";super.onDestroy();}
  byte[] key;
  int send(byte[] audio)throws Exception{
+  byte[][] reply=new byte[1][];
+  int code=exchange(audio,key,reply);
+  if(reply[0]!=null){
+    byte[] json=reply[0];
+    byte[] hash=Arrays.copyOf(java.security.MessageDigest.getInstance("SHA-256").digest(json),16);
+    if(!Arrays.equals(revision,hash)){bells.update(json);revision=hash;Log.i(TAG,"schedule synced");}
+  }
+  return code;
+ }
+ static int exchange(byte[] audio,byte[] key,byte[][] reply)throws Exception{
+  boolean geo=audio.length<504 && audio[0]=='G';
   byte[] nonce=new byte[12];new java.security.SecureRandom().nextBytes(nonce);
   javax.crypto.Cipher cipher=javax.crypto.Cipher.getInstance("AES/GCM/NoPadding");
   cipher.init(1,new javax.crypto.spec.SecretKeySpec(key,"AES"),new javax.crypto.spec.GCMParameterSpec(128,nonce));
   byte[] data=cipher.doFinal(ByteBuffer.allocate(audio.length+8).putLong(System.currentTimeMillis()/1000).put(audio).array());
   java.net.HttpURLConnection c=(java.net.HttpURLConnection)new java.net.URL(Endpoint.URL).openConnection();
   try{
-   c.setConnectTimeout(4000);c.setReadTimeout(audio.length==1?3000:70000);c.setInstanceFollowRedirects(false);
+   c.setConnectTimeout(4000);c.setReadTimeout(geo?12000:audio.length==1?3000:70000);c.setInstanceFollowRedirects(false);
    c.setRequestMethod("POST");c.setDoOutput(true);c.setFixedLengthStreamingMode(12+data.length);
    c.setRequestProperty("Content-Type","application/octet-stream");
    try(OutputStream o=c.getOutputStream()){o.write(nonce);o.write(data);}
    int code=c.getResponseCode();
-   if(audio.length==17 && audio[0]=='S'){
+   if(geo||(audio.length==17 && audio[0]=='S')){
     int n=c.getContentLength();
     if(code!=200||n<30||n>65536)throw new IOException("schedule unavailable");
     byte[] packet=new byte[n];
     try(DataInputStream src=new DataInputStream(c.getInputStream())){src.readFully(packet);}
     cipher.init(2,new javax.crypto.spec.SecretKeySpec(key,"AES"),new javax.crypto.spec.GCMParameterSpec(128,packet,0,12));
-    cipher.updateAAD("schedule".getBytes("UTF-8"));cipher.updateAAD(nonce);
+    cipher.updateAAD((geo?"geo":"schedule").getBytes("UTF-8"));cipher.updateAAD(nonce);
     byte[] json=cipher.doFinal(packet,12,n-12);
-    byte[] hash=Arrays.copyOf(java.security.MessageDigest.getInstance("SHA-256").digest(json),16);
-    if(!Arrays.equals(revision,hash)){bells.update(json);revision=hash;Log.i(TAG,"schedule synced");}
+    reply[0]=json;
    }
    return code;
   }finally{c.disconnect();}

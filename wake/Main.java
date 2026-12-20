@@ -18,7 +18,10 @@ public class Main extends Activity {
   state.post(new Runnable(){public void run(){if(isDestroyed())return;state.setText(Listen.status);state.postDelayed(this,300);}});
   Button start=new Button(this),stop=new Button(this);
   start.setText("Включить микрофон");stop.setText("Остановить");
-  layout.addView(start);layout.addView(stop);setContentView(layout);
+  layout.addView(start);layout.addView(stop);
+  Button city=new Button(this);city.setText("Город для погоды");layout.addView(city);
+  ScrollView scroll=new ScrollView(this);scroll.addView(layout);setContentView(scroll);
+  new City(this,city);
   start.setOnClickListener(v->launch());
   stop.setOnClickListener(v->{getSharedPreferences("prefs",0).edit().putBoolean("enabled",false).apply();stopService(new Intent(this,Listen.class));Toast.makeText(this,"Остановлено",0).show();});
  }

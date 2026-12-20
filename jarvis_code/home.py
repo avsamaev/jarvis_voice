@@ -10,6 +10,7 @@ from homeassistant.helpers.event import async_track_time_interval
 from .clockwork import schedule,tick,LABEL,numbers,duration
 from .tv import ENTITY
 from .extras import tools
+from .weather import Location
 
 KEYS={"домой":"HOME","на главный экран":"HOME","главный экран":"HOME","назад":"BACK","вернись назад":"BACK",
       "вперед":"MEDIA_FAST_FORWARD","дальше":"MEDIA_NEXT","следующий":"MEDIA_NEXT","следующая серия":"MEDIA_NEXT",
@@ -56,6 +57,8 @@ class Home:
         self.changed=asyncio.Event()
 
     async def start(self):
+        geo=Store(self.hass,1,"jarvis_location")
+        self.location=Location(geo,(await geo.async_load() or {}).get("city"))
         self.items=(await self.store.async_load() or {}).get("items",[])
         async_track_time_interval(self.hass,self.check,timedelta(seconds=1))
         await self.check(None)
