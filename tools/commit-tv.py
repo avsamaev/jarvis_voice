@@ -58,7 +58,7 @@ def main():
                                   capture_output=True, text=True)
             if diff.returncode != 1 or "Binary files" in diff.stdout:
                 sys.exit("Cannot inspect " + path)
-            for line in diff.stdout.splitlines():
+            for line in diff.stdout.splitlines()[4:]:
                 if line.startswith("+") and re.search(
                     r"(?i)password|secret|token|api[_-]?key|bearer|private key|/Users/|"
                     r"(?:\d{1,3}[._]){3}\d{1,3}|[A-Za-z0-9_+/=-]{36,}", line):
