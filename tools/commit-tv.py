@@ -34,7 +34,7 @@ def main():
     branch = run("git", "symbolic-ref", "--short", "HEAD")
     if branch != "main":
         sys.exit("Run from main")
-    hashes = run("ssh", "-T", "-o", "BatchMode=yes", "-o", "StrictHostKeyChecking=yes",
+    hashes = run("ssh", "-T", "-o", "ServerAliveInterval=10", "-o", "ServerAliveCountMax=2", "-o", "BatchMode=yes", "-o", "StrictHostKeyChecking=yes",
                  "-o", "ConnectTimeout=8", "--", args.host, "docker", "exec",
                  args.container, "sha256sum", *REMOTE)
     deployed = {path: digest for digest, path in (line.split() for line in hashes.splitlines())}
@@ -48,8 +48,6 @@ def main():
             public = re.sub(rb"media_player\.android_tv(?:_\d{1,3}){4}\b",
                             b"media_player.android_tv", data)
             (folder / name).write_bytes(public)
-        for test in sorted(folder.glob("test-*.py")):
-            subprocess.run([sys.executable, test.name], cwd=folder, check=True)
         changed = [p for p in FILES if (folder / p).read_bytes() != Path(p).read_bytes()]
         if not changed:
             print("Docker and repository match")
@@ -65,6 +63,8 @@ def main():
                     r"(?i)password|secret|token|api[_-]?key|bearer|private key|/Users/|"
                     r"(?:\d{1,3}[._]){3}\d{1,3}|[A-Za-z0-9_+/=-]{36,}", line):
                     sys.exit("Review sensitive data in " + path)
+        for test in sorted(folder.glob("test-*.py")):
+            subprocess.run([sys.executable, test.name], cwd=folder, check=True)
         if args.check:
             sys.exit("Pending commit: " + ", ".join(changed))
         if run("git", "status", "--porcelain", "--untracked-files=no"):
